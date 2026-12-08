@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
-import Quickshell.Hyprland
+// Arch's Quickshell 0.3.2 fails to lint here in CI; it loads fine at runtime.
+import Quickshell.Hyprland // qmllint disable import
 import "tiles"
 
 Scope {
