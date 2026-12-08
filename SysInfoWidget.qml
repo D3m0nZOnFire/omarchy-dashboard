@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
+import Quickshell
 import Quickshell.Io
 
 Item {
@@ -20,24 +21,18 @@ Item {
     property string _uptime:   ""
     property string _theme: "-"
 
-    // Reads theme immediately then watches for changes via inotifywait
-    Process {
-        id: themeWatcher
-        command: ["sh", "-c",
-            "cat ~/.local/state/omarchy/current/theme.name 2>/dev/null; " +
-            "inotifywait --monitor --quiet -e close_write " +
-            "~/.local/state/omarchy/current/theme.name 2>/dev/null | " +
-            "while read -r _; do cat ~/.local/state/omarchy/current/theme.name; done"
-        ]
-        running: true
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: data => {
-                const raw = data.trim()
-                if (raw !== "")
-                    root._theme = raw.replace(/-/g, " ")
-                        .replace(/\b\w/g, c => c.toUpperCase())
-            }
+    // Theme name, re-read whenever Omarchy switches themes.
+    FileView {
+        id: themeFile
+        path: Quickshell.env("HOME") + "/.local/state/omarchy/current/theme.name"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: themeFile.reload()
+        onLoaded: {
+            const raw = themeFile.text().trim()
+            if (raw !== "")
+                root._theme = raw.replace(/-/g, " ")
+                    .replace(/\b\w/g, c => c.toUpperCase())
         }
     }
 

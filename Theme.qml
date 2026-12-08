@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 // Resolves the current Omarchy theme palette (via `omarchy-theme-color --all`)
@@ -92,19 +93,33 @@ Item {
         _apply(map)
     }
 
-    // Emits the resolved palette once immediately, then again every time the
-    // active theme directory is swapped in.
+    // Resolves the palette once at startup, then again every time the active
+    // theme directory is swapped in. inotifywait runs as a direct child, not
+    // in a shell pipeline: Quickshell only stops the direct child on quit or
+    // reload, so a pipeline would be left running.
     Process {
-        command: ["sh", "-c",
-            "omarchy-theme-color --all; printf '\\n___THEME_EOF___\\n'; " +
-            "inotifywait --monitor --quiet -e close_write -e moved_to -e create -e delete " +
-            "\"$HOME/.local/state/omarchy/current\" 2>/dev/null | " +
-            "while read -r _; do omarchy-theme-color --all; printf '\\n___THEME_EOF___\\n'; done"
-        ]
+        id: colorsProc
+        command: ["omarchy-theme-color", "--all"]
         running: true
-        stdout: SplitParser {
-            splitMarker: "___THEME_EOF___\n"
-            onRead: data => root._parse(data)
+        stdout: StdioCollector {
+            id: colorsOut
+            onStreamFinished: root._parse(colorsOut.text)
+        }
+    }
+    Process {
+        command: ["inotifywait", "--monitor", "--quiet",
+            "-e", "close_write", "-e", "moved_to", "-e", "create", "-e", "delete",
+            Quickshell.env("HOME") + "/.local/state/omarchy/current"]
+        running: true
+        stdout: SplitParser { onRead: reloadTimer.restart() }
+    }
+    // A theme switch fires a burst of events; read once it settles.
+    Timer {
+        id: reloadTimer
+        interval: 100
+        onTriggered: {
+            if (colorsProc.running) reloadTimer.restart()
+            else colorsProc.running = true
         }
     }
 }
