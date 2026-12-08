@@ -60,6 +60,17 @@ Before pushing, lint (CI runs the same in an Arch container, see
   state - to `Quickshell.stateDir + "/tile-order.json"`. There is no other
   config file; add new persisted settings as properties on `tileOrderAdapter`
   and call `tileOrderFile.writeAdapter()`.
+- **Hide everything** (Layout page, or `qs -c dashboard ipc call dashboard
+  hide`; `hideAll()` in `shell.qml`) runs `hooks/hide.sh`, then quits the
+  process. The script makes sure the Hide/Show Dashboard rows are in the
+  user's Omarchy menu extension (`hooks/menu-rows.sh`, also run by
+  `install.sh`; Appearance submenu, Style before Omarchy 4.5), restores the
+  user's own Hyprland blur (`hooks/blur.sh`) and sets the
+  `~/.local/state/omarchy/toggles/dashboard-off` flag, which
+  `hooks/post-boot.sh` and those rows check (`tile-order.json` can't be read
+  while nothing runs). Every start clears the flag.
+- Long-running helpers must be the `Process`'s direct child (no `sh -c "a |
+  b"`): Quickshell only stops the direct child, so a pipeline outlives it.
 - **`Config.qml`** is a separate, much smaller escape hatch for the couple of
   settings not exposed in the UI (`screenName` fallback, `pingHost`) - edited
   by hand, not persisted by the app.

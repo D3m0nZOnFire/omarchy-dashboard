@@ -13,6 +13,7 @@ set -euo pipefail
 HYPR="$HOME/.config/hypr"
 DEST="$HOME/.config/quickshell/dashboard"
 HOOK="$HOME/.config/omarchy/hooks/post-boot.d/post-boot.sh"
+MENU="$HOME/.config/omarchy/extensions/omarchy-menu.jsonc"
 BEGIN="-- >>> omarchy-dashboard (managed) >>>"
 END="-- <<< omarchy-dashboard (managed) <<<"
 
@@ -21,6 +22,12 @@ say() { printf '\033[1;32m::\033[0m %s\n' "$*"; }
 if [ -f "$HOOK" ]; then
   say "Removing autostart hook ($HOOK)"
   rm -f "$HOOK"
+fi
+# The "Hide everything" flag and the Omarchy menu rows (hooks/menu-rows.sh).
+rm -f "$HOME/.local/state/omarchy/toggles/dashboard-off"
+if [ -f "$MENU" ] && grep -qE '^\s*"(appearance|style)\.dashboard-(hide|show)"' "$MENU"; then
+  say "Removing the dashboard rows from $MENU"
+  sed -i --follow-symlinks -E '/^\s*"(appearance|style)\.dashboard-(hide|show)"/d' "$MENU"
 fi
 
 # Legacy cleanup - pre-hook installs only.

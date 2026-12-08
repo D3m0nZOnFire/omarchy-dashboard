@@ -164,6 +164,10 @@ fi
 say "Installing the autostart hook"
 omarchy hook install "$HOOK_TYPE" "$HOOK_SRC" >/dev/null
 
+# Hide / Show Dashboard in the Omarchy menu (Appearance, or Style before 4.5).
+bash "$DEST/hooks/menu-rows.sh" \
+  || warn "Could not add Hide/Show Dashboard to the Omarchy menu - check ~/.config/omarchy/extensions/omarchy-menu.jsonc."
+
 # --- f. sensors nudge -------------------------------------------------
 if ! sensors 2>/dev/null | grep -Eq 'Core|Package|temp'; then
   warn "No temp sensors detected - run 'sudo sensors-detect --auto' once or the temp tiles stay blank."

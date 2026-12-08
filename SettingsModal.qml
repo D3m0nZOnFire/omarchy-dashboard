@@ -53,6 +53,7 @@ PanelWindow { // qmllint disable uncreatable-type
     signal throttleOnBatteryEdited(bool on)
     signal pauseWhenCoveredEdited(bool on)
     signal recheckHardwareRequested()
+    signal hideAllRequested()
 
     property string page: "layout"
     property bool opened: false
@@ -413,7 +414,8 @@ PanelWindow { // qmllint disable uncreatable-type
                     id: boardArea
                     anchors {
                         top: layoutHint.bottom; topMargin: 14
-                        left: parent.left; right: parent.right; bottom: parent.bottom
+                        left: parent.left; right: parent.right
+                        bottom: hideAllRow.top; bottomMargin: 14
                     }
 
                     readonly property int colGap: 18
@@ -665,6 +667,47 @@ PanelWindow { // qmllint disable uncreatable-type
                                     boardArea.dragZone = ""
                                 }
                             }
+                        }
+                    }
+                }
+
+                // "Hide everything" - quits the dashboard, see shell.hideAll().
+                RowLayout {
+                    id: hideAllRow
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    spacing: 14
+                    Column {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text { text: "Hide the whole dashboard"; color: modal._fg(0.9); font.pixelSize: 12 }
+                        Text {
+                            width: parent.width
+                            text: "Nothing keeps running. Bring it back with \"Show Dashboard\" in the Omarchy menu."
+                            color: modal._fg(0.35)
+                            font.pixelSize: 10; wrapMode: Text.WordWrap
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: hideAllLabel.implicitWidth + 26
+                        Layout.preferredHeight: 30
+                        radius: modal.theme ? modal.theme.radiusS + 1 : 9
+                        color: hideAllArea.containsMouse ? C.accent(modal.theme, 0.12) : "transparent"
+                        border.width: 1
+                        border.color: C.accent(modal.theme, 0.55)
+                        Text {
+                            id: hideAllLabel
+                            anchors.centerIn: parent
+                            text: "Hide everything"
+                            color: modal.theme ? modal.theme.accent : "#3478F6"
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                        MouseArea {
+                            id: hideAllArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: modal.hideAllRequested()
                         }
                     }
                 }

@@ -185,12 +185,15 @@ Scope {
     // change, and after every Hyprland config reload (see the
     // configreloaded listener below) - rather than set once, and turned
     // back off when the user picks "Transparent".
+    // hooks/blur.sh remembers the user's own values, so that hiding the
+    // dashboard can put them back.
+    property bool _hyprReloaded: false
     function _syncCompositorBlur() {
         var on = shell.blurPercent > 0
         var p = shell._blurParamsFor(shell.blurPercent)
-        compositorBlurProc.command = ["hyprctl", "eval",
-            "hl.config({decoration={blur={enabled=" + (on ? "true" : "false") +
-            ",size=" + p.size + ",passes=" + p.passes + "}}})"]
+        compositorBlurProc.command = ["bash", Quickshell.shellPath("hooks/blur.sh"),
+            shell._hyprReloaded ? "reloaded" : "set", on ? "true" : "false", p.size, p.passes]
+        shell._hyprReloaded = false
         compositorBlurProc.running = true
     }
     Process { id: compositorBlurProc; running: false }
@@ -200,8 +203,9 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "configreloaded")
-                Qt.callLater(shell._syncCompositorBlur)
+            if (event.name !== "configreloaded") return
+            shell._hyprReloaded = true
+            Qt.callLater(shell._syncCompositorBlur)
         }
     }
     // Whether the glass cards draw a hairline outline. Chosen in the
@@ -337,6 +341,31 @@ Scope {
     // - for after installing GPU drivers or running sensors-detect without
     // restarting the whole shell.
     function recheckHardware() { metrics.recheckHardware() }
+
+    // ── Hide everything (Layout page) ──
+    // Quits the process rather than just unloading the tiles, so nothing is
+    // left running. hooks/hide.sh first makes sure of the way back (the "Show
+    // Dashboard" row in the Omarchy menu) and the flag that keeps hooks/post-boot.sh
+    // from starting the dashboard at login; every start clears that flag.
+    function hideAll() { hideAllProc.running = true }
+    // The Omarchy menu's Hide Dashboard row (hooks/menu-rows.sh).
+    IpcHandler {
+        target: "dashboard"
+        function hide(): void { shell.hideAll() }
+    }
+    Process {
+        id: hideAllProc
+        running: false
+        command: ["bash", Quickshell.shellPath("hooks/hide.sh")]
+        onExited: code => {
+            if (code === 0) Qt.quit()
+            else console.warn("hooks/hide.sh failed, staying open")
+        }
+    }
+    Process {
+        running: true
+        command: ["rm", "-f", Quickshell.env("HOME") + "/.local/state/omarchy/toggles/dashboard-off"]
+    }
 
     FileView {
         id: tileOrderFile
@@ -536,5 +565,6 @@ Scope {
         onThrottleOnBatteryEdited: on => shell.saveThrottleOnBattery(on)
         onPauseWhenCoveredEdited: on => shell.savePauseWhenCovered(on)
         onRecheckHardwareRequested: shell.recheckHardware()
+        onHideAllRequested: shell.hideAll()
     }
 }

@@ -131,7 +131,12 @@ category rail on the left:
   is on it. Out of the box the system metrics (CPU, GPU, Memory, Disk,
   Battery, Network, Ping) plus Sun sit on the left, System and Focus on the
   right, and Media and Weather start hidden - drag any of them wherever you
-  like.
+  like. **Hide everything** closes the dashboard completely (no process, no
+  polling) and keeps it off after a reboot; bring it back with the same
+  layout from the Omarchy menu: **Appearance > Show Dashboard** (**Hide
+  Dashboard** is there too; before Omarchy 4.5 the submenu is **Style**). On vanilla
+  Hyprland, run `qs -c dashboard -d` instead (an `exec-once` line also starts
+  it again at the next login).
 - **Appearance** - glass-card opacity and an optional hairline border.
 - **Display** - which monitor the dashboard lives on.
 - **Weather** - the city for the Weather and Sun tiles.
