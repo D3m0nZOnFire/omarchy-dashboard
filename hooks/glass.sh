@@ -15,7 +15,7 @@ SOURCE="$(dirname "$0")/dashboard-glassy.lua"
 # Reload Hyprland only when something changes.
 case "${1:-}" in
 on)
-  cmp -s "$SOURCE" "$FILE" && exit 0
+  [ -e "$FILE" ] && [ "$(<"$SOURCE")" = "$(<"$FILE")" ] && exit 0
   cp "$SOURCE" "$FILE"
   ;;
 off)
