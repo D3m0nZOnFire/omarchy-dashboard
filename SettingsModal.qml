@@ -28,8 +28,7 @@ PanelWindow { // qmllint disable uncreatable-type
     property int breakMinutes: 5
     property bool focusSoundEnabled: true
     property string versionName: ""      // installed release, e.g. "v1.0.0"
-    property string versionSubject: ""
-    property string versionDate: ""
+    property string versionAbout: ""
     property string repoWeb: ""
     property string latestVersion: ""    // newest release tag on GitHub, when an update is available
     property bool throttleOnBattery: true
@@ -49,6 +48,7 @@ PanelWindow { // qmllint disable uncreatable-type
     signal focusSoundEdited(bool on)
     signal updateCheckRequested()
     signal updateRunRequested()
+    signal packagesRequested()
     signal throttleOnBatteryEdited(bool on)
     signal pauseWhenCoveredEdited(bool on)
     signal recheckHardwareRequested()
@@ -57,12 +57,11 @@ PanelWindow { // qmllint disable uncreatable-type
     property string page: "layout"
     property bool opened: false
 
-    // About-page update flow. `updateState` is driven by shell.qml:
-    //   idle | checking | uptodate | available | dirty | error | launching
+    // About-page update flow. `updateState` is driven by Updater.qml:
+    //   idle | checking | uptodate | available | updating | updated | packages | blocked | error
     property string updateState: "idle"
-    property int commitsBehind: 0
-    property var incomingLog: []      // subjects of the commits we're behind
-    property var dirtyFiles: []       // tracked files with local edits
+    property var updateDetails: []    // what's new, the packages needed, or the files in the way
+    readonly property bool updateBusy: updateState === "checking" || updateState === "updating"
     property string updateError: ""
 
     function open(p) {
@@ -220,7 +219,7 @@ PanelWindow { // qmllint disable uncreatable-type
             _syncBoard()
             if (page === "about" && updateState === "idle") updateCheckRequested()
         } else {
-            updateState = "idle"   // forget a stale result so reopening re-checks
+            if (!updateBusy) updateState = "idle"   // forget a stale result so reopening re-checks
         }
     }
     onPageChanged: if (opened && page === "about" && updateState === "idle") updateCheckRequested()
@@ -1069,9 +1068,8 @@ PanelWindow { // qmllint disable uncreatable-type
                     }
                     Text {
                         width: parent.width
-                        visible: modal.versionSubject !== ""
-                        text: modal.versionSubject
-                              + (modal.versionDate ? "  ·  " + modal.versionDate : "")
+                        visible: modal.versionAbout !== ""
+                        text: modal.versionAbout
                         color: modal._fg(0.4)
                         font.pixelSize: 10
                         elide: Text.ElideRight
@@ -1112,7 +1110,7 @@ PanelWindow { // qmllint disable uncreatable-type
                                 id: checkArea
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                enabled: modal.updateState !== "checking" && modal.updateState !== "launching"
+                                enabled: !modal.updateBusy
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: modal.updateCheckRequested()
                             }
@@ -1121,17 +1119,20 @@ PanelWindow { // qmllint disable uncreatable-type
                         // "Update now" - filled accent, emphasised when an
                         // update is waiting.
                         Rectangle {
+                            visible: modal.updateState === "available" || modal.updateState === "packages"
+                                     || modal.updateState === "updating"
                             width: updLabel.implicitWidth + 30
                             height: 30
                             radius: modal.theme ? modal.theme.radiusS + 1 : 9
-                            opacity: (modal.updateState === "launching" || modal.updateState === "checking") ? 0.5 : 1
+                            opacity: modal.updateBusy ? 0.5 : 1
                             color: modal.updateState === "available"
                                    ? (modal.theme ? modal.theme.accent : "#3478F6")
                                    : C.accent(modal.theme, 0.16)
                             Text {
                                 id: updLabel
                                 anchors.centerIn: parent
-                                text: "Update now"
+                                text: modal.updateState === "packages" ? "Install in a terminal"
+                                      : modal.updateState === "updating" ? "Updating…" : "Update now"
                                 color: modal.updateState === "available"
                                        ? C.onAccent(modal.theme)
                                        : (modal.theme ? modal.theme.accent : "#3478F6")
@@ -1140,9 +1141,12 @@ PanelWindow { // qmllint disable uncreatable-type
                             }
                             MouseArea {
                                 anchors.fill: parent
-                                enabled: modal.updateState !== "launching" && modal.updateState !== "checking"
+                                enabled: !modal.updateBusy
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: modal.updateRunRequested()
+                                onClicked: {
+                                    if (modal.updateState === "packages") modal.packagesRequested()
+                                    else modal.updateRunRequested()
+                                }
                             }
                         }
                     }
@@ -1153,22 +1157,19 @@ PanelWindow { // qmllint disable uncreatable-type
                         wrapMode: Text.WordWrap
                         font.pixelSize: 11
                         visible: text !== ""
-                        color: modal.updateState === "error" || modal.updateState === "dirty"
+                        color: modal.updateState === "error" || modal.updateState === "blocked"
                                ? Qt.rgba(0.93, 0.42, 0.42, 1)
                                : (modal.updateState === "available" ? modal._fg(0.9) : modal._fg(0.5))
                         text: {
                             switch (modal.updateState) {
                             case "checking":  return "Checking GitHub…"
                             case "uptodate":  return "You're on the latest release."
-                            case "available": return (modal.latestVersion || "A new release")
-                                                     + " is available"
-                                                     + (modal.commitsBehind > 0
-                                                        ? " (" + modal.commitsBehind
-                                                          + (modal.commitsBehind === 1 ? " change)." : " changes).")
-                                                        : ".")
-                            case "dirty":     return "Local changes block the update. Commit or discard them, then retry:"
+                            case "available": return modal.latestVersion + " is available:"
+                            case "updating":  return "Updating to " + modal.latestVersion + "…"
+                            case "updated":   return "Updated to " + modal.versionName + "."
+                            case "packages":  return modal.latestVersion + " needs new packages:"
+                            case "blocked":   return modal.latestVersion + " changes files you edited. Undo your edits, then retry:"
                             case "error":     return modal.updateError
-                            case "launching": return "Updating in a terminal - the dashboard reloads itself when it's done."
                             default:          return ""
                             }
                         }
@@ -1179,12 +1180,9 @@ PanelWindow { // qmllint disable uncreatable-type
                     Column {
                         width: parent.width
                         spacing: 2
-                        visible: (modal.updateState === "available" && modal.incomingLog.length > 0)
-                                 || (modal.updateState === "dirty" && modal.dirtyFiles.length > 0)
+                        visible: modal.updateDetails.length > 0
                         Repeater {
-                            model: modal.updateState === "dirty"
-                                   ? modal.dirtyFiles
-                                   : modal.incomingLog.slice(0, 6)
+                            model: modal.updateDetails.slice(0, 6)
                             delegate: Text {
                                 required property var modelData
                                 width: parent.width
@@ -1195,8 +1193,8 @@ PanelWindow { // qmllint disable uncreatable-type
                             }
                         }
                         Text {
-                            visible: modal.updateState === "available" && modal.incomingLog.length > 6
-                            text: "• …and " + (modal.incomingLog.length - 6) + " more"
+                            visible: modal.updateDetails.length > 6
+                            text: "• …and " + (modal.updateDetails.length - 6) + " more"
                             color: modal._fg(0.35)
                             font.pixelSize: 10
                         }
@@ -1221,11 +1219,7 @@ PanelWindow { // qmllint disable uncreatable-type
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Updates to the newest tagged release of "
-                          + "github.com/D3m0nZOnFire/omarchy-dashboard, installs any new dependencies "
-                          + "and re-syncs the post-boot autostart hook. A terminal opens for "
-                          + "the steps that need your password. Refused if you have local edits to "
-                          + "tracked files."
+                    text: "Updates come from the tagged releases of github.com/D3m0nZOnFire/omarchy-dashboard."
                     color: modal._fg(0.35)
                     font.pixelSize: 10
                 }

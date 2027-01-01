@@ -32,6 +32,8 @@ for pre-release testing instead (see below).
    git switch main && git pull --ff-only
    qs -c dashboard            # foreground - must print "Configuration Loaded", no errors
    ```
+   Run `bash tests/load.sh` too (CI does the same) and only tag a commit whose
+   CI is green: users up to v2.2.0 have no undo if a release doesn't load.
    Open Dashboard Settings -> every page, especially **About**. Double-click a
    tile, drag one between edges, toggle a setting.
 
@@ -87,6 +89,12 @@ That checkout follows `dev`'s HEAD and ignores tags until it's moved back onto
 `main`.
 
 ## Rules
+
+- **Keep `install.sh` where it is, working without arguments and exiting 0.**
+  The updaters up to v2.2.0 run the new release's `install.sh`.
+- **New package? Add it to `hooks/deps.sh`.** The updater runs the new
+  release's copy and asks the user to install what's missing before changing
+  any file.
 
 - **Never delete or move a published tag.** Users who already fetched it will
   see their `main` "diverge" and the updater will refuse to fast-forward.

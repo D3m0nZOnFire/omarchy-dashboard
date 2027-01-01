@@ -15,8 +15,8 @@ jobs:
     container: archlinux:latest
     steps:
       - uses: actions/checkout@v7
-      - name: Install Qt and Quickshell
-        run: pacman -Syu --noconfirm --needed qt6-declarative qt6-5compat quickshell
+      - name: Install Qt, Quickshell and sway
+        run: pacman -Syu --noconfirm --needed qt6-declarative qt6-5compat quickshell git sway
       - name: Lint every QML file
         # Settings (disabled categories, and why) are in .qmllint.ini.
         run: /usr/lib/qt6/bin/qmllint -I . --max-warnings 0 *.qml tiles/*.qml
@@ -24,3 +24,6 @@ jobs:
         run: |
           QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests
           bash tests/glass-hook.sh
+          bash tests/update.sh
+      - name: Load the dashboard
+        run: bash tests/load.sh

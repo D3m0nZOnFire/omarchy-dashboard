@@ -18,7 +18,7 @@ Only the latest release gets security fixes. Update from Dashboard Settings → 
 ## Scope
 
 In scope: the dashboard, `install.sh`, `uninstall.sh` and the in-app updater, which installs the newest `vX.Y.Z` tag
-and re-runs `install.sh` on your machine. Anything that could make the updater run code that isn't a release from this
+and runs that release's `hooks/deps.sh` and `hooks/setup.sh` on your machine. Anything that could make the updater run code that isn't a release from this
 repository is especially welcome.
 
 Out of scope: bugs in Quickshell, Hyprland, Omarchy or wttr.in themselves. Report those upstream.

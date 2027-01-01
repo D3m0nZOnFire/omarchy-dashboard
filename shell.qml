@@ -320,6 +320,8 @@ Scope {
     IpcHandler {
         target: "dashboard"
         function hide(): void { shell.hideAll() }
+        // Carries on after installing a release's packages (Updater.qml).
+        function update(): void { updater.runUpdate() }
     }
     Process {
         id: hideAllProc
@@ -516,8 +518,7 @@ Scope {
         breakMinutes: shell.focusBreakMinutes
         focusSoundEnabled: shell.focusSound
         versionName: updater.verName
-        versionSubject: updater.verSubject
-        versionDate: updater.verDate
+        versionAbout: updater.verAbout
         repoWeb: updater.repoWeb
         throttleOnBattery: shell.throttleOnBattery
         pauseWhenCovered:  shell.pauseWhenCovered
@@ -534,6 +535,7 @@ Scope {
         onFocusSoundEdited: on => shell.saveFocusSound(on)
         onUpdateCheckRequested: updater.checkForUpdate()
         onUpdateRunRequested: updater.runUpdate()
+        onPackagesRequested: updater.installPackages()
         onThrottleOnBatteryEdited: on => shell.saveThrottleOnBattery(on)
         onPauseWhenCoveredEdited: on => shell.savePauseWhenCovered(on)
         onRecheckHardwareRequested: shell.recheckHardware()

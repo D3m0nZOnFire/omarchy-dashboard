@@ -6,9 +6,8 @@
 # Clones (or updates) the dashboard, installs its dependencies, and wires it
 # into Omarchy's post-boot hooks so it autostarts. Safe to re-run - that is
 # also how you update. Tracks tagged releases (vX.Y.Z), not raw main; see
-# RELEASING.md. Never touches ~/.config/hypr/* - blur is requested by the
-# dashboard itself at runtime (see shell.qml), and autostart goes through
-# `omarchy hook install`, not an autostart.lua edit. Requires Omarchy (uses
+# RELEASING.md. Never adds to ~/.config/hypr/* - blur goes through Omarchy's
+# toggles (hooks/glass.sh) and autostart through `omarchy hook install`. Requires Omarchy (uses
 # the `omarchy` CLI); for vanilla Hyprland see the README's "Manual setup"
 # section. Back it out with ./uninstall.sh.
 #
@@ -20,12 +19,6 @@ set -euo pipefail
 REPO_URL="https://github.com/D3m0nZOnFire/omarchy-dashboard"
 BRANCH="${BRANCH:-main}"
 DEST="$HOME/.config/quickshell/dashboard"
-HYPR="$HOME/.config/hypr"
-HOOK_TYPE="post-boot"
-HOOK_SRC="$DEST/hooks/post-boot.sh"
-HOOK_DEST="$HOME/.config/omarchy/hooks/$HOOK_TYPE.d/$(basename "$HOOK_SRC")"
-BEGIN="-- >>> omarchy-dashboard (managed) >>>"
-END="-- <<< omarchy-dashboard (managed) <<<"
 
 say()  { printf '\033[1;32m::\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
@@ -110,96 +103,37 @@ if [ -z "${OMARCHY_DASHBOARD_REEXECED:-}" ] && [ -f "$DEST/install.sh" ]; then
   exec bash "$DEST/install.sh" "$@"
 fi
 
-# --- c. dependencies -----------------------------------------------------
-missing=()
-for pkg in qt6-5compat lm_sensors inotify-tools; do
-  pacman -Qq "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
-done
-if ! command -v qs >/dev/null && ! command -v quickshell >/dev/null; then
-  missing+=(quickshell-git)
-fi
-if { [ -d /proc/driver/nvidia ] || lspci 2>/dev/null | grep -qi 'vga.*nvidia'; } \
-   && ! pacman -Qq nvidia-utils >/dev/null 2>&1; then
-  missing+=(nvidia-utils)
-fi
+# --- c. everything outside this folder ------------------------------------
+# Before the packages, so a cancelled password prompt doesn't leave it undone.
+bash "$DEST/hooks/setup.sh"
 
-if [ "${#missing[@]}" -gt 0 ]; then
-  helper=""
-  for h in yay paru; do command -v "$h" >/dev/null && { helper="$h"; break; }; done
-  [ -n "$helper" ] || die "Missing packages (${missing[*]}) and no AUR helper. Install 'yay' first, then re-run."
-  say "Installing: ${missing[*]}"
-  "$helper" -S --needed "${missing[@]}"
-else
-  say "All dependencies present."
+# --- d. packages ----------------------------------------------------------
+missing="$(bash "$DEST/hooks/deps.sh" | xargs)"
+# For the GPU tile only, so it's not in deps.sh, where it could hold up updates.
+if [ -d /proc/driver/nvidia ] && ! pacman -Qq nvidia-utils >/dev/null 2>&1; then
+  missing="$missing nvidia-utils"
+fi
+if [ -n "$missing" ]; then
+  say "Installing: $missing"
+  # shellcheck disable=SC2086
+  omarchy pkg add $missing || die "Could not install: $missing. Install them, then re-run."
 fi
 
-# --- d. remove any pre-hook install ---------------------------------------
-# Versions before the ext-background-effect blur rework edited
-# ~/.config/hypr/looknfeel.lua and autostart.lua directly (marked with the
-# BEGIN/END banner below). Someone updating from one of those - the normal
-# path is re-running this script, not uninstall.sh - would otherwise keep
-# the old layer_rule, which fights the one from hooks/dashboard-glassy.lua.
-# Strip it here too, not just on uninstall.
-reload_needed=false
-for file in "$HYPR/looknfeel.lua" "$HYPR/autostart.lua"; do
-  [ -f "$file" ] || continue
-  if grep -qF -- "$BEGIN" "$file"; then
-    say "Removing old managed block from $file"
-    awk -v b="$BEGIN" -v e="$END" '
-      $0 == b { skip = 1 }
-      !skip   { if ($0 == "" && prev == "") next; print; prev = $0 }
-      $0 == e { skip = 0 }
-    ' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
-    reload_needed=true
-  fi
-done
-if $reload_needed && command -v hyprctl >/dev/null && hyprctl version >/dev/null 2>&1; then
-  hyprctl reload >/dev/null 2>&1 || true
-fi
-
-# --- e. autostart --------------------------------------------------------
-# `omarchy hook install` copies $HOOK_SRC into ~/.config/omarchy/hooks/
-# post-boot.d/ (overwriting any previous copy), which Omarchy's own base
-# Hyprland config already runs on every login - no autostart.lua edit needed.
-say "Installing the autostart hook"
-omarchy hook install "$HOOK_TYPE" "$HOOK_SRC" >/dev/null
-
-# Hide / Show Dashboard in the Omarchy menu (Appearance, or Style before 4.5).
-bash "$DEST/hooks/menu-rows.sh" \
-  || warn "Could not add Hide/Show Dashboard to the Omarchy menu - check ~/.config/omarchy/extensions/omarchy-menu.jsonc."
-
-# --- f. sensors nudge -------------------------------------------------
 if ! sensors 2>/dev/null | grep -Eq 'Core|Package|temp'; then
   warn "No temp sensors detected - run 'sudo sensors-detect --auto' once or the temp tiles stay blank."
 fi
 
-# --- g. apply now -------------------------------------------------------
-# setsid, not just `& disown`: when this script is itself running inside a
-# terminal spawned for it (the in-app updater does exactly that), the new
-# process is otherwise still a member of that terminal's systemd scope -
-# `disown` only drops it from bash's own job table, it doesn't escape the
-# cgroup. If that scope gets torn down (e.g. the terminal closing) systemd
-# kills everything still in it, including a plain backgrounded dashboard -
-# so a fully successful update can still end with no dashboard running at
-# all. setsid gives it its own session so it survives the terminal closing.
-running=$(pgrep -f '(quickshell|qs) .*(-c dashboard|quickshell/dashboard)' || true)
-if [ -z "$running" ]; then
-  say "Launching the dashboard"
-  setsid qs -c dashboard >/dev/null 2>&1 &
+# --- e. (re)start ---------------------------------------------------------
+# A full restart, as hot reload can stop on a half-updated folder. In its own
+# session: updaters before v2.1.3 run this in a terminal that closes with the
+# dashboard.
+if [ -e "$HOME/.local/state/omarchy/toggles/dashboard-off" ]; then
+  say "The dashboard is hidden - bring it back with Show Dashboard in the Omarchy menu."
 else
-  say "Dashboard already running - restart Hyprland or 'qs -c dashboard' to pick up changes."
+  say "Starting the dashboard"
+  setsid -w bash -c 'for i in {1..20}; do timeout 10 qs kill -c dashboard || break; sleep 0.1; done; exec qs -c dashboard -d -n' >/dev/null 2>&1 \
+    || warn "It did not start - run 'qs -c dashboard' to see why."
 fi
 
-# --- h. summary --------------------------------------------------------
-cat <<EOF
-
-$(say "Done.")
-  - dashboard   -> $DEST
-  - autostart   -> $HOOK_DEST (starts on next login too)
-
-Blur follows Dashboard Settings -> Appearance - nothing under
-~/.config/hypr/ was touched. If the tiles look wrong, run 'qs -c dashboard'
-in a terminal to see errors.
-Update later from Dashboard Settings -> About, or by re-running this script.
-Undo with: $DEST/uninstall.sh
-EOF
+say "Done: $("${GIT[@]}" -C "$DEST" describe --tags --always) in $DEST"
+say "Settings: double-click any tile. Undo with $DEST/uninstall.sh"

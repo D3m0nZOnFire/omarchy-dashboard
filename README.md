@@ -38,9 +38,9 @@ your Omarchy theme live, no restart needed.
 
 > **Requires:** Omarchy (Arch + Hyprland). The installer stops if `omarchy` or
 > `pacman` is missing, then installs whatever you don't have yet of
-> `qt6-5compat`, `lm_sensors`, `inotify-tools`, `quickshell-git` (AUR, through
-> `yay` or `paru`) and, on NVIDIA machines, `nvidia-utils`. GPU tile:
-> NVIDIA only. Vanilla Hyprland: see *Manual setup* below.
+> `qt6-5compat`, `lm_sensors`, `inotify-tools`, `quickshell` and, on NVIDIA
+> machines, `nvidia-utils`. GPU tile: NVIDIA only. Vanilla Hyprland: see
+> *Manual setup* below.
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/D3m0nZOnFire/omarchy-dashboard/main/install.sh)
@@ -134,12 +134,12 @@ category rail on the left:
 - **Weather** - the city for the Weather and Sun tiles.
 - **Focus Timer** - the work / break lengths (the cog on the Focus tile
   jumps straight here).
-- **About** - the installed version and an **Update now** button: it updates
-  to the newest tagged release, installs any new dependencies and re-syncs the
-  post-boot autostart hook (a terminal opens for the steps that need your
-  password). This is the everyday way to update; re-running the install
-  script does the same thing. It refuses if you have local edits to tracked
-  files.
+- **About** - the installed version and updates. *Update now* switches to the
+  newest tagged release in place, in a moment. If the new version doesn't
+  load, it's undone and you stay on the one you had. A terminal opens only
+  when a release needs a new package. Files you edited (such as `Config.qml`)
+  are kept; if a release changes the same file, the update tells you which one
+  and changes nothing.
 
 Everything is remembered automatically - no config file to edit.
 
@@ -152,7 +152,7 @@ location is auto-detected from your IP.
 
 | Dependency | Used for | Arch package |
 | --- | --- | --- |
-| [Quickshell](https://quickshell.outfoxxed.me/) | Runs the shell | `quickshell-git` (AUR) |
+| [Quickshell](https://quickshell.outfoxxed.me/) | Runs the shell | `quickshell` |
 | Hyprland + [Omarchy](https://omarchy.org) | Live theming | ships with Omarchy |
 | Qt5Compat | Theme-colored Omarchy logo (`ColorOverlay`) | `qt6-5compat` |
 | `nvidia-smi` | GPU stats (NVIDIA only) | `nvidia-utils` |

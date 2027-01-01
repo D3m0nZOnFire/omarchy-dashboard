@@ -95,13 +95,19 @@ Before pushing, lint (CI runs the same in an Arch container, see
   Omarchy bar's weather widget reads from
   `~/.local/state/omarchy/settings/weather.json`, including geocoding on
   location change so both stay in sync).
-- **Updater** (`Updater.qml`, backs the Settings "About" page): read-only
-  `git fetch --tags` + comparison against the newest `vX.Y.Z` tag to check
-  for updates; the actual update re-runs `install.sh` in a spawned terminal
-  (needs sudo for deps). It refuses to update if the checkout has local edits
-  to tracked files. The dashboard **only ever tracks tagged releases**, never
-  raw `main` - see `RELEASING.md` before assuming a commit on `main` is "live"
-  for users.
+- **Updater** (`Updater.qml`, backs the Settings "About" page): updates in
+  place, no terminal. `hooks/update.sh` does the git work (`check` downloads
+  everything, `apply` fast-forwards to the tag, `undo` goes back), then
+  `hooks/setup.sh` redoes the autostart hook and menu rows, and
+  `Quickshell.reload(true)` loads the new files. File watching is off while
+  git writes. If the new release doesn't load, Quickshell keeps the old one on
+  screen and `undo` runs. A terminal opens only when the release's own
+  `hooks/deps.sh` names a missing package. git refuses only when an edited
+  file is also in the release. The dashboard **only ever tracks tagged
+  releases**, never raw `main` - see `RELEASING.md`.
+- **Tests** (`tests/`, run in CI): `tst_*.qml` with `qmltestrunner`,
+  `glass-hook.sh` and `update.sh` against throwaway dirs, and `load.sh`, which
+  starts the dashboard in a headless `sway`.
 - **UI primitives** (`UiToggle`, `UiSegmented`, `UiChoiceRow`, `UiStepper`)
   are small stateless controls under `Ui*.qml` - they render a prop and emit
   a signal; the parent (usually `SettingsModal.qml`) owns the actual value

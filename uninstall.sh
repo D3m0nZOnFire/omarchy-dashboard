@@ -49,6 +49,6 @@ if command -v hyprctl >/dev/null && hyprctl version >/dev/null 2>&1; then
   hyprctl reload >/dev/null 2>&1 || true
 fi
 
-pkill -f '(quickshell|qs) .*(-c dashboard|quickshell/dashboard)' 2>/dev/null || true
+for _ in {1..20}; do timeout 10 qs kill -c dashboard >/dev/null 2>&1 || break; sleep 0.1; done
 
 say "Done. The clone is still at $DEST - 'rm -rf $DEST' to remove it."
