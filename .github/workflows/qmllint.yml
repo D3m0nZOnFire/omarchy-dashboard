@@ -16,7 +16,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install Qt, Quickshell and sway
-        run: pacman -Syu --noconfirm --needed qt6-declarative qt6-5compat quickshell git sway
+        # The container doesn't allow sway's cap_sys_nice, and refuses to start it.
+        run: |
+          pacman -Syu --noconfirm --needed qt6-declarative qt6-5compat quickshell git sway
+          setcap -r /usr/bin/sway
       - name: Lint every QML file
         # Settings (disabled categories, and why) are in .qmllint.ini.
         run: /usr/lib/qt6/bin/qmllint -I . --max-warnings 0 *.qml tiles/*.qml
