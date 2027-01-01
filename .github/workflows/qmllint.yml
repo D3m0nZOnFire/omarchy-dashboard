@@ -20,3 +20,7 @@ jobs:
       - name: Lint every QML file
         # Settings (disabled categories, and why) are in .qmllint.ini.
         run: /usr/lib/qt6/bin/qmllint -I . --max-warnings 0 *.qml tiles/*.qml
+      - name: Run the tests
+        run: |
+          QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests
+          bash tests/glass-hook.sh

@@ -8,8 +8,7 @@ import "ColorUtil.js" as C
 // pages (Layout / Appearance / Display / Weather / Focus Timer) with the
 // selected page's controls in the pane on the right. Opened by
 // double-clicking any tile. Full-screen overlay with an input mask over just
-// the card (so clicks outside it fall through), and its own BackgroundEffect
-// blur region over that same card.
+// the card (so clicks outside it fall through).
 PanelWindow { // qmllint disable uncreatable-type
     id: modal
 
@@ -22,7 +21,7 @@ PanelWindow { // qmllint disable uncreatable-type
     property var screens: []
     property string overrideScreenName: ""
     property string activeScreenName: ""
-    property int blurPercent: 50
+    property string background: "omarchy"   // see Glass.js
     property bool borderEnabled: false
     property string weatherLocation: ""
     property int workMinutes: 25
@@ -43,7 +42,7 @@ PanelWindow { // qmllint disable uncreatable-type
     // ── Outputs ──
     signal placementEdited(var newOrder, var newPlacement)
     signal screenEdited(string name)
-    signal blurEdited(int pct)
+    signal backgroundEdited(string value)
     signal borderEdited(bool on)
     signal weatherLocationEdited(string name)
     signal focusTimersEdited(int work, int brk)
@@ -82,10 +81,6 @@ PanelWindow { // qmllint disable uncreatable-type
     WlrLayershell.keyboardFocus:  modal.opened ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     mask: Region { item: card }
-    // Its own compositor blur region, scoped to just the card - see
-    // shell.qml's panels for the same ext-background-effect-v1 pattern.
-    BackgroundEffect.blurRegion: modal.blurPercent > 0 ? cardBlurRegion : null
-    Region { id: cardBlurRegion; item: card }
 
     function _fg(a) { return C.fg(modal.theme, a) }
 
@@ -723,26 +718,25 @@ PanelWindow { // qmllint disable uncreatable-type
                     width: parent.width
                     spacing: 8
                     Text {
-                        text: "GLASS OPACITY"
+                        text: "CARD BACKGROUND"
                         color: modal._fg(0.35)
                         font.pixelSize: 9; font.letterSpacing: 1
                     }
                     UiSegmented {
                         width: parent.width
                         theme: modal.theme
-                        currentValue: modal.blurPercent
+                        currentValue: modal.background
                         model: [
-                            { value: 0,   label: "Transparent" },
-                            { value: 25,  label: "Light" },
-                            { value: 50,  label: "Medium" },
-                            { value: 75,  label: "Frosted" },
-                            { value: 100, label: "Opaque" },
+                            { value: "omarchy", label: "Omarchy" },
+                            { value: "clear",   label: "Clear" },
+                            { value: "glassy",  label: "Glassy" },
+                            { value: "opaque",  label: "Opaque" },
                         ]
-                        onPicked: v => modal.blurEdited(v)
+                        onPicked: v => modal.backgroundEdited(v)
                     }
                     Text {
                         width: parent.width
-                        text: "How strongly the desktop blurs behind every glass card. \"Transparent\" turns the blur off entirely."
+                        text: "\"Omarchy\" follows the bar: double-click an empty spot on it to change both. \"Glassy\" blurs the desktop behind the cards."
                         color: modal._fg(0.35)
                         font.pixelSize: 10; wrapMode: Text.WordWrap
                     }

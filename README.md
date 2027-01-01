@@ -39,9 +39,8 @@ your Omarchy theme live, no restart needed.
 > **Requires:** Omarchy (Arch + Hyprland). The installer stops if `omarchy` or
 > `pacman` is missing, then installs whatever you don't have yet of
 > `qt6-5compat`, `lm_sensors`, `inotify-tools`, `quickshell-git` (AUR, through
-> `yay` or `paru`) and, on NVIDIA machines, `nvidia-utils`. Blur needs
-> Hyprland >= 0.56 and Quickshell >= 0.3. GPU tile: NVIDIA only. Vanilla
-> Hyprland: see *Manual setup* below.
+> `yay` or `paru`) and, on NVIDIA machines, `nvidia-utils`. GPU tile:
+> NVIDIA only. Vanilla Hyprland: see *Manual setup* below.
 
 ```sh
 bash <(curl -fsSL https://raw.githubusercontent.com/D3m0nZOnFire/omarchy-dashboard/main/install.sh)
@@ -53,10 +52,10 @@ post-boot` hook so the dashboard **auto-starts** with Hyprland. It then
 launches it right away. It checks out the newest tagged release, not bleeding
 `main`.
 
-Nothing under `~/.config/hypr/` is ever touched - the frosted-glass blur is
-requested by the dashboard itself at runtime (Quickshell's `BackgroundEffect`,
-over the `ext-background-effect-v1` Wayland protocol), and autostart goes
-through Omarchy's own post-boot hooks instead of an `autostart.lua` edit.
+Nothing under `~/.config/hypr/` is ever touched - the blur behind the cards is
+switched with a toggle file, the same way as Omarchy's own glassy bar, and
+autostart goes through Omarchy's post-boot hooks instead of an `autostart.lua`
+edit.
 
 **Updating:** Dashboard Settings -> **About** -> *Update now* (or just re-run
 the install command). Both move you to the latest release.
@@ -104,19 +103,11 @@ AMD/Intel, swap in `radeontop` or `intel_gpu_top` and adjust the parser.
    Vanilla Hyprland has no post-boot hook system - add to `hyprland.conf`
    instead: `exec-once = qs -c dashboard`.
 
-3. **Blur needs Hyprland >= 0.56.0** and **Quickshell >= 0.3** (`hyprctl
-   version` / `qs --version`) - both ship the `ext-background-effect-v1`
-   Wayland protocol the dashboard uses to request its own blur at runtime, no
-   `layer_rule` needed. On Omarchy, Hyprland still ships
-   `decoration.blur.enabled = false` by default; the dashboard flips that on
-   for you live (`hyprctl eval 'hl.config(...)'`, not a file edit) and
-   keeps it in sync with the **Appearance** page's blur picker - off again
-   when you pick "Transparent". No action needed on your part. On vanilla
-   Hyprland there's no Lua config API for the dashboard to call, so set
-   `decoration { blur { enabled = true } }` yourself in `hyprland.conf` - the
-   protocol request still works, only the auto-toggle is Omarchy-specific. On
-   older Hyprland/Quickshell the cards still render, just without blur -
-   washed-out gray boxes rather than glass.
+3. **Blur** works out of the box on Omarchy versions that have the glassy bar
+   (`omarchy bar background glassy`); on older ones the Glassy cards are just
+   see-through. On vanilla Hyprland, set `decoration { blur { enabled = true } }`
+   and add layer rules for the `quickshell:dashboard` namespace: `blur`, and
+   `ignore_alpha` at 0.3 so only the cards blur, not the gaps between them.
 
 </details>
 
@@ -137,7 +128,8 @@ category rail on the left:
   Dashboard** is there too; before Omarchy 4.5 the submenu is **Style**). On vanilla
   Hyprland, run `qs -c dashboard -d` instead (an `exec-once` line also starts
   it again at the next login).
-- **Appearance** - glass-card opacity and an optional hairline border.
+- **Appearance** - the card background (Clear, Glassy or Opaque, or Omarchy to
+  follow the bar) and an optional hairline border.
 - **Display** - which monitor the dashboard lives on.
 - **Weather** - the city for the Weather and Sun tiles.
 - **Focus Timer** - the work / break lengths (the cog on the Focus tile
@@ -182,9 +174,9 @@ tiles stay blank.
 - **Wrong monitor**: double-click any tile -> **Display** and pick the
   output. If the picker is on "Automatic" and still chooses the wrong screen,
   set `screenName` in `Config.qml` (see `hyprctl monitors` for names).
-- **Flat gray cards, no blur**: check `hyprctl version` (needs >= 0.56.0) and
-  `qs --version` (needs >= 0.3); on vanilla Hyprland, check
-  `hyprctl getoption decoration:blur:enabled` is `true`.
+- **Glassy cards don't blur**: check that
+  `hyprctl getoption decoration:blur:enabled` is `true`. Omarchy turns blur off
+  along with animations; on vanilla Hyprland see *Manual setup*.
 - **Media tile says "Nothing playing"**: it needs a running player that
   exposes MPRIS - most do (Spotify, browsers playing audio/video, VLC, mpv
   with the `mpris` plugin, etc.).

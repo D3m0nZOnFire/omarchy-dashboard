@@ -45,7 +45,7 @@ Before pushing, lint (CI runs the same in an Arch container, see
   tile's own `shell` property shadows the root id, so `shell: shell` binds
   to itself (null). Same reason for `_theme`.
 - **`EdgePanel.qml`** is one screen edge (`edge: "left" | "right"`): a
-  layer-shell `PanelWindow` that lays out its tiles and their blur regions.
+  layer-shell `PanelWindow` that lays out its tiles.
 - **`Updater.qml`** is the About page's updater (see below).
 - **Tile placement model**: `defaultTileOrder` (master list of tile ids) +
   a `placement` map (`"left" | "right" | "hidden"` per id) derived into
@@ -56,7 +56,7 @@ Before pushing, lint (CI runs the same in an Arch container, see
   first column hugs the screen edge like the left panel's does.
 - **Persistence**: a single `FileView` + `JsonAdapter` (`tileOrderFile` /
   `tileOrderAdapter` in `shell.qml`) writes everything - tile order,
-  placement, screen choice, blur %, border toggle, focus timer lengths, mute
+  placement, screen choice, card background, border toggle, focus timer lengths, mute
   state - to `Quickshell.stateDir + "/tile-order.json"`. There is no other
   config file; add new persisted settings as properties on `tileOrderAdapter`
   and call `tileOrderFile.writeAdapter()`.
@@ -64,8 +64,8 @@ Before pushing, lint (CI runs the same in an Arch container, see
   hide`; `hideAll()` in `shell.qml`) runs `hooks/hide.sh`, then quits the
   process. The script makes sure the Hide/Show Dashboard rows are in the
   user's Omarchy menu extension (`hooks/menu-rows.sh`, also run by
-  `install.sh`; Appearance submenu, Style before Omarchy 4.5), restores the
-  user's own Hyprland blur (`hooks/blur.sh`) and sets the
+  `install.sh`; Appearance submenu, Style before Omarchy 4.5), turns the
+  blur off (`hooks/glass.sh`) and sets the
   `~/.local/state/omarchy/toggles/dashboard-off` flag, which
   `hooks/post-boot.sh` and those rows check (`tile-order.json` can't be read
   while nothing runs). Every start clears the flag.
@@ -81,13 +81,12 @@ Before pushing, lint (CI runs the same in an Arch container, see
   tile/`StatCard`/`Ui*` control as a `theme` property; `ColorUtil.js` (a
   `.pragma library`) has the shared contrast/luminance helpers used to pick
   readable text/icon colors against the current accent.
-- **Blur**: requested at runtime over the `ext-background-effect-v1` Wayland
-  protocol (`BackgroundEffect.blurRegion` on each `EdgePanel`, filled with
-  per-tile `Region`s so only the cards blur, not the gaps). On Omarchy,
-  `shell.qml` also flips `decoration.blur.enabled` on/off live via
-  `hyprctl eval 'hl.config(...)'` to match the Appearance page's picker -
-  never a Hyprland config file edit. Needs Hyprland >= 0.56.0 and Quickshell
-  >= 0.3.
+- **Card background** (`Glass.js`): clear, glassy or opaque, or "omarchy" to
+  follow the bar's `background` in `~/.config/omarchy/shell.json`. Glassy is
+  done like Omarchy's own bar: a 35% tint, plus `hooks/glass.sh` copying
+  `hooks/dashboard-glassy.lua` into `~/.local/state/omarchy/toggles/hypr/`,
+  which Hyprland loads with its config. That rule's `ignore_alpha` keeps the
+  gaps between cards clear. Blur strength is Omarchy's, not ours.
 - **Data sources are all external processes/services**, not libraries: CPU
   via `/proc` + `sensors`, GPU via `nvidia-smi` (NVIDIA-only - swap the
   parser in `SystemMetrics.qml` for AMD/Intel), battery via
@@ -115,8 +114,8 @@ Before pushing, lint (CI runs the same in an Arch container, see
 
 ## Conventions
 
-- Never edit `~/.config/hypr/*` - blur and autostart are both wired at
-  runtime/through Omarchy hooks (`hooks/post-boot.sh` via
+- Never edit `~/.config/hypr/*` - blur goes through Omarchy's toggles
+  directory and autostart through its hooks (`hooks/post-boot.sh` via
   `omarchy hook install post-boot`), specifically so this dashboard doesn't
   touch the user's Hyprland config.
 - New persisted UI state goes on `tileOrderAdapter` in `shell.qml`, not a new

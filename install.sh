@@ -138,8 +138,8 @@ fi
 # ~/.config/hypr/looknfeel.lua and autostart.lua directly (marked with the
 # BEGIN/END banner below). Someone updating from one of those - the normal
 # path is re-running this script, not uninstall.sh - would otherwise keep
-# the old namespace-wide layer_rule, which blurs the whole panel again and
-# fights the new per-tile blur. Strip it here too, not just on uninstall.
+# the old layer_rule, which fights the one from hooks/dashboard-glassy.lua.
+# Strip it here too, not just on uninstall.
 reload_needed=false
 for file in "$HYPR/looknfeel.lua" "$HYPR/autostart.lua"; do
   [ -f "$file" ] || continue
@@ -174,14 +174,6 @@ if ! sensors 2>/dev/null | grep -Eq 'Core|Package|temp'; then
 fi
 
 # --- g. apply now -------------------------------------------------------
-# A running instance already hot-reloaded shell.qml as soon as step b's git
-# merge touched it - including its own compositor-blur sync - *before* step
-# d's hyprctl reload re-read the (now legacy-free) config files and reset
-# decoration.blur.enabled back to file default. So a plain "leave it running"
-# would silently land on blur-off. If we just migrated a legacy install,
-# restart it instead of leaving it running, so it re-syncs blur cleanly
-# after the config files have already settled.
-#
 # setsid, not just `& disown`: when this script is itself running inside a
 # terminal spawned for it (the in-app updater does exactly that), the new
 # process is otherwise still a member of that terminal's systemd scope -
@@ -194,11 +186,6 @@ running=$(pgrep -f '(quickshell|qs) .*(-c dashboard|quickshell/dashboard)' || tr
 if [ -z "$running" ]; then
   say "Launching the dashboard"
   setsid qs -c dashboard >/dev/null 2>&1 &
-elif $reload_needed; then
-  say "Restarting the dashboard to re-sync blur after the legacy config cleanup"
-  kill $running 2>/dev/null || true
-  sleep 1
-  setsid qs -c dashboard >/dev/null 2>&1 &
 else
   say "Dashboard already running - restart Hyprland or 'qs -c dashboard' to pick up changes."
 fi
@@ -210,7 +197,7 @@ $(say "Done.")
   - dashboard   -> $DEST
   - autostart   -> $HOOK_DEST (starts on next login too)
 
-Blur is requested by the dashboard itself at runtime - nothing under
+Blur follows Dashboard Settings -> Appearance - nothing under
 ~/.config/hypr/ was touched. If the tiles look wrong, run 'qs -c dashboard'
 in a terminal to see errors.
 Update later from Dashboard Settings -> About, or by re-running this script.

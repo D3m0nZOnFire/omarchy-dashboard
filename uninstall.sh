@@ -25,6 +25,8 @@ if [ -f "$HOOK" ]; then
 fi
 # The "Hide everything" flag and the Omarchy menu rows (hooks/menu-rows.sh).
 rm -f "$HOME/.local/state/omarchy/toggles/dashboard-off"
+# The blur toggle (hooks/glass.sh); Hyprland is reloaded below.
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr/dashboard-glassy.lua"
 if [ -f "$MENU" ] && grep -qE '^\s*"(appearance|style)\.dashboard-(hide|show)"' "$MENU"; then
   say "Removing the dashboard rows from $MENU"
   sed -i --follow-symlinks -E '/^\s*"(appearance|style)\.dashboard-(hide|show)"/d' "$MENU"

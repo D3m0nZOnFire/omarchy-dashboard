@@ -5,6 +5,7 @@ import Quickshell.Services.UPower
 // Arch's Quickshell 0.3.2 fails to lint here in CI; it loads fine at runtime.
 import Quickshell.Hyprland // qmllint disable import
 import "tiles"
+import "Glass.js" as Glass
 
 Scope {
     id: shell
@@ -91,9 +92,9 @@ Scope {
     }
 
     // Live Omarchy theme palette (accessible from both panels by id).
-    // glassAlpha / glassBorder carry the persisted BLUR and BORDER
+    // glassAlpha / glassBorder carry the persisted background and border
     // settings to every StatCard without per-tile plumbing.
-    Theme { id: theme; glassAlpha: shell.blurAlpha; glassBorder: shell.tileBorder }
+    Theme { id: theme; glassAlpha: Glass.alpha(shell._look); glassBorder: shell.tileBorder }
     // Unshadowed alias - inside a Component {} block (see the per-tile
     // Components below), a bare `theme: theme` binding on an object with
     // its own `theme` property resolves to itself (null) instead of this
@@ -144,70 +145,39 @@ Scope {
     // Output the panels are pinned to, chosen in the modal's Display picker.
     // "" means "no override" - fall back to Config.screenName / auto-detect.
     property string screenName: ""
-    // Glass-card tint, chosen in the modal's BLUR picker. Stored as a
-    // percentage (one of 0/25/50/75/100); the on-screen alpha is derived
-    // via _blurAlphaFor and kept low/capped on purpose - the actual "more
-    // blur" feel comes from _blurParamsFor growing the real compositor blur
-    // radius below, not from painting a more solid color over the card. A
-    // card at full alpha with no blur behind it would just be a flat
-    // rectangle, which is the "fake dark tile" this split avoids.
-    property int blurPercent: 50
-    readonly property real blurAlpha: shell._blurAlphaFor(shell.blurPercent)
-    function _blurAlphaFor(pct) {
-        switch (pct) {
-            case 0:   return 0.0    // fully transparent - compositor blur is skipped too, see _syncCompositorBlur
-            case 25:  return 0.25
-            case 75:  return 0.45
-            case 100: return 0.55
-            default:  return 0.35   // Medium / unknown
-        }
+    // What the cards are drawn on, chosen on the modal's Appearance page:
+    // "clear" | "glassy" | "opaque", or "omarchy" to follow the bar (see
+    // Glass.js). Both are "" until their file has been read, so the blur isn't
+    // toggled for a guess at startup.
+    property string background: ""
+    property string _barLook: ""
+    readonly property string _look: shell.background === "omarchy" ? shell._barLook : shell.background
+    on_LookChanged: shell._syncGlass()
+
+    // The blur itself is Hyprland's, switched by hooks/glass.sh with a toggle
+    // file, like Omarchy's own glassy bar.
+    property string _glassWanted: ""
+    function _syncGlass() {
+        if (shell._look === "") return
+        shell._glassWanted = shell._look === "glassy" ? "on" : "off"
+        if (glassProc.running) return   // onExited catches up
+        glassProc.applied = shell._glassWanted
+        glassProc.command = ["bash", Quickshell.shellPath("hooks/glass.sh"), glassProc.applied]
+        glassProc.running = true
     }
-    // Real compositor blur strength for each preset - size is the blur
-    // radius, passes multiplies its effective spread. Growing these (rather
-    // than just the tint alpha above) is what actually makes higher presets
-    // look "more blurred" instead of "more opaque".
-    function _blurParamsFor(pct) {
-        switch (pct) {
-            case 25:  return { size: 3, passes: 1 }
-            case 75:  return { size: 7, passes: 3 }
-            case 100: return { size: 9, passes: 4 }
-            default:  return { size: 5, passes: 2 }   // Medium / unknown
-        }
+    Process {
+        id: glassProc
+        property string applied: ""
+        running: false
+        onExited: if (glassProc.applied !== shell._glassWanted) Qt.callLater(shell._syncGlass)
     }
-    // Hyprland ships decoration.blur.enabled=false by default, and that's
-    // the master switch the per-tile BackgroundEffect regions below still
-    // depend on - the ext-background-effect protocol says *where* to blur,
-    // but Hyprland won't render any blur at all until this is on. Requested
-    // live through the Lua config API instead of ever being persisted to
-    // looknfeel.lua, so the dashboard never writes to a Hyprland config
-    // file. It's a global toggle though (not scoped to this app's own
-    // windows), and Hyprland resets it on any config reload, so it's kept
-    // in sync with the BLUR picker - re-asserted at startup, on every
-    // change, and after every Hyprland config reload (see the
-    // configreloaded listener below) - rather than set once, and turned
-    // back off when the user picks "Transparent".
-    // hooks/blur.sh remembers the user's own values, so that hiding the
-    // dashboard can put them back.
-    property bool _hyprReloaded: false
-    function _syncCompositorBlur() {
-        var on = shell.blurPercent > 0
-        var p = shell._blurParamsFor(shell.blurPercent)
-        compositorBlurProc.command = ["bash", Quickshell.shellPath("hooks/blur.sh"),
-            shell._hyprReloaded ? "reloaded" : "set", on ? "true" : "false", p.size, p.passes]
-        shell._hyprReloaded = false
-        compositorBlurProc.running = true
-    }
-    Process { id: compositorBlurProc; running: false }
-    // A config reload (file save under ~/.config/hypr, monitor hotplug,
-    // Omarchy toggles...) resets decoration.blur back to the config file's
-    // value, leaving the cards as a bare faint tint - re-assert ours.
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name !== "configreloaded") return
-            shell._hyprReloaded = true
-            Qt.callLater(shell._syncCompositorBlur)
-        }
+    FileView {
+        path: Quickshell.env("HOME") + "/.config/omarchy/shell.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: shell._barLook = Glass.barLook(text(), shell._barLook)
+        onLoadFailed: if (shell._barLook === "") shell._barLook = "clear"
     }
     // Whether the glass cards draw a hairline outline. Chosen in the
     // modal's BORDER toggle; off by default.
@@ -255,15 +225,13 @@ Scope {
         shell.tileOrder = shell._reconcileTileOrder(tileOrderAdapter.order || [])
         shell.placement = shell._loadPlacement()
         shell.screenName = tileOrderAdapter.screenName || ""
-        shell.blurPercent = [0, 25, 50, 75, 100].indexOf(tileOrderAdapter.blur) !== -1
-                            ? tileOrderAdapter.blur : 50
+        shell.background = Glass.setting(tileOrderAdapter.background, tileOrderAdapter.blur)
         shell.tileBorder = tileOrderAdapter.border === true
         shell.focusWorkMinutes  = _clampInt(tileOrderAdapter.focusWork,  1, 180, 25)
         shell.focusBreakMinutes = _clampInt(tileOrderAdapter.focusBreak, 1, 60,  5)
         shell.focusSound = tileOrderAdapter.focusSound !== false
         shell.throttleOnBattery = tileOrderAdapter.throttleOnBattery !== false
         shell.pauseWhenCovered  = tileOrderAdapter.pauseWhenCovered  !== false
-        shell._syncCompositorBlur()
     }
     // Reads `placement`, or migrates a pre-placement file (old `hidden`
     // array + `rightPanel` bool) the first time it is seen.
@@ -305,11 +273,10 @@ Scope {
         tileOrderAdapter.screenName = name
         tileOrderFile.writeAdapter()
     }
-    function saveBlurPercent(pct) {
-        shell.blurPercent = pct
-        tileOrderAdapter.blur = pct
+    function saveBackground(value) {
+        shell.background = value
+        tileOrderAdapter.background = value
         tileOrderFile.writeAdapter()
-        shell._syncCompositorBlur()
     }
     function saveTileBorder(on) {
         shell.tileBorder = on
@@ -374,6 +341,8 @@ Scope {
         watchChanges: true
         printErrors: false
         onLoaded:         shell._applyLoadedTileOrder()
+        // No file yet on a fresh install: the adapter's defaults apply.
+        onLoadFailed:     shell._applyLoadedTileOrder()
         onAdapterUpdated: shell._applyLoadedTileOrder()
 
         // stock Quickshell 0.3.2's type info lacks FileViewAdapter
@@ -388,7 +357,9 @@ Scope {
             property var hidden: []
             property bool rightPanel: true
             property string screenName: ""
-            property int blur: 50
+            property string background: ""
+            // Read only to migrate a file from before `background`.
+            property int blur: -1
             property bool border: false
             property int focusWork: 25
             property int focusBreak: 5
@@ -538,7 +509,7 @@ Scope {
         screens: Quickshell.screens
         overrideScreenName: shell.screenName
         activeScreenName: shell._mainScreen ? shell._mainScreen.name : ""
-        blurPercent: shell.blurPercent
+        background: shell.background
         borderEnabled: shell.tileBorder
         weatherLocation: weather.locName
         workMinutes: shell.focusWorkMinutes
@@ -556,7 +527,7 @@ Scope {
         onBattery:         shell._onBattery
         onPlacementEdited: (o, p) => shell.savePlacement(o, p)
         onScreenEdited: name => shell.saveScreenName(name)
-        onBlurEdited: pct => shell.saveBlurPercent(pct)
+        onBackgroundEdited: value => shell.saveBackground(value)
         onBorderEdited: on => shell.saveTileBorder(on)
         onWeatherLocationEdited: name => shell.setWeatherLocation(name)
         onFocusTimersEdited: (work, brk) => shell.saveFocusTimers(work, brk)

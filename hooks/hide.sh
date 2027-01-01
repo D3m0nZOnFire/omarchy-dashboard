@@ -19,7 +19,7 @@ mkdir -p "$(dirname "$FLAG")"
 touch "$FLAG"
 
 # The rest is best effort. Older Omarchy versions have no --action.
-bash "$HOOKS/blur.sh" restore || true
+bash "$HOOKS/glass.sh" off || true
 omarchy-notification-send -u normal -g "󰈉" "Dashboard hidden" "$back" \
   --action "Show Dashboard" uwsm-app -- env -u QS_DISABLE_FILE_WATCHER qs -c dashboard -d -n 2>/dev/null \
   || omarchy-notification-send -u normal -g "󰈉" "Dashboard hidden" "$back" 2>/dev/null \

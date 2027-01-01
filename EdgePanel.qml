@@ -25,33 +25,6 @@ PanelWindow { // qmllint disable uncreatable-type
     exclusionMode:               ExclusionMode.Ignore
     color:                       "transparent"
 
-    // Compositor-native blur via the ext-background-effect-v1 Wayland
-    // protocol, requested straight from QML - no layer_rule needed.
-    // panelBlurRegion is an empty container; _rebuildBlur fills its
-    // `regions` list with each tile's own Region (see the Repeater below),
-    // so only the card rectangles blur, not the gaps between them or the
-    // panel's own margins. Hyprland still needs decoration.blur.enabled on
-    // for the render pass itself - see shell._syncCompositorBlur.
-    BackgroundEffect.blurRegion: shell && shell.blurPercent > 0 ? panelBlurRegion : null
-    Region { id: panelBlurRegion }
-
-    // One tile's wrapper. blurRegion is exposed so _rebuildBlur can collect
-    // just this tile's own rectangle into the panel's blur region.
-    component TileSlot: Item {
-        property Region blurRegion
-    }
-
-    // Re-run whenever the tile count changes (tile added/removed/hidden/
-    // moved to the other edge).
-    function _rebuildBlur() {
-        var arr = []
-        for (var i = 0; i < tileRepeater.count; i++) {
-            const slot = tileRepeater.itemAt(i) as TileSlot
-            if (slot && slot.blurRegion) arr.push(slot.blurRegion)
-        }
-        panelBlurRegion.regions = arr
-    }
-
     // ── Tile columns ──────────────────────────────────────────────
     // Column count is dynamic: tiles stack top-to-bottom until the
     // next one wouldn't fit the screen's height, then a new column
@@ -79,15 +52,10 @@ PanelWindow { // qmllint disable uncreatable-type
         LayoutMirroring.childrenInherit: false
 
         Repeater {
-            id: tileRepeater
             model: panel.tiles
-            onCountChanged: Qt.callLater(panel._rebuildBlur)
-            delegate: TileSlot {
-                id: tileWrap
+            delegate: Item {
                 width: 296
                 height: tileLoader.height
-                blurRegion: tileBlurRegion
-                Region { id: tileBlurRegion; item: tileWrap; radius: 16 }
 
                 // Double-click the tile itself (not the empty panel
                 // around it) to open Settings. Sits behind the loaded
